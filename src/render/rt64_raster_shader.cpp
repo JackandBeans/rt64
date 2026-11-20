@@ -442,7 +442,10 @@ namespace RT64 {
         // Without alpha blending the shader's secondary output is exactly 1.0 (RasterPS sets it so and only
         // alpha blending changes it), so weighting the source by SRC1_ALPHA is the same copy, bit for bit,
         // and keeps the driver writing depth.
-        if (!c.alphaBlend) {
+        // Only where the GPU is not Apple's: the fault was seen on Intel's driver, and an Apple GPU keeps the
+        // pipelines it has always had. plume reports APPLE for any GPU of an Apple family and the registry's
+        // vendor id for the rest; the log's "Device Vendor" line shows which (0x106B is Apple).
+        if (!c.alphaBlend && (c.device->getDescription().vendor != RenderDeviceVendor::APPLE)) {
             targetBlend.blendEnabled = true;
             targetBlend.srcBlend = RenderBlend::SRC1_ALPHA;
         }
