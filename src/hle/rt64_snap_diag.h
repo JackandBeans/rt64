@@ -302,6 +302,13 @@ inline std::atomic<uint32_t> &tilesSteppedCounter() {
     return counter;
 }
 
+// Pokemon Detail (userConfig snapNearDetail): parts drawn from their near list
+// where the cartridge's depth branches chose the far one.
+inline std::atomic<uint32_t> &nearForFarCounter() {
+    static std::atomic<uint32_t> counter = { 0 };
+    return counter;
+}
+
 // Whether screen-space rectangles are interpolated at all.
 //
 // Six explanations for the same artefact have now been tried and none was it,

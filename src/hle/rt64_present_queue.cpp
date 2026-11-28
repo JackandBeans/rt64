@@ -1416,6 +1416,10 @@ namespace {
                             if ((tilesPlaced > 0) || (tilesStepped > 0)) {
                                 fprintf(stdout, "[SNAP-PACE]   scrolling textures: %u placed between frames, %u left where the game put them (not steady)\n", tilesPlaced, tilesStepped);
                             }
+                            const uint32_t nearForFar = snapdiag::nearForFarCounter().exchange(0, std::memory_order_relaxed);
+                            if (nearForFar > 0) {
+                                fprintf(stdout, "[SNAP-PACE]   near for far: %u parts drawn from their near list in place of the far one\n", nearForFar);
+                            }
                             const uint32_t sizeChanged = snapdiag::rectSizeChangedCounter().exchange(0, std::memory_order_relaxed);
                             const uint32_t biggestSize = snapdiag::rectBiggestSizeChangeCounter().exchange(0, std::memory_order_relaxed);
                             fprintf(stdout, "[SNAP-PACE]   2D size: %u of %u paired rectangles changed size (%.1f%%), largest change %u px\n",

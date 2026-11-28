@@ -899,7 +899,40 @@ namespace RT64 {
         // outright was also tried and rejected for the same reason: it would
         // draw distant Pokemon the hardware never drew, a visible deviation.
         constexpr float SnapBranchZMargin = 1.0f;
-        const bool taken = forceBranch || (screenZ < zValueFloat + SnapBranchZMargin);
+        bool taken = forceBranch || (screenZ < zValueFloat + SnapBranchZMargin);
+
+        // Pokemon Snap port, opt-in (userConfig snapNearDetail, off by
+        // default): a part's near list is drawn wherever the cartridge would
+        // draw its far one. The pair is two of these branches in a row on the
+        // same vertex, near first:
+        //
+        //     gsSPBranchLessZraw(part_draw_near, 31, nearLimit)
+        //     gsSPBranchLessZraw(part_draw_far, 31, farLimit)
+        //     gsSPEndDisplayList()
+        //
+        // each a G_RDPHALF_1 carrying the target and then the G_BRANCH_Z. When
+        // this branch is refused and the two commands after it are that second
+        // half of a pair -- the same half-word opcode as the command before
+        // this one, then a branch whose first word is this one's own, which is
+        // the same opcode on the same vertex -- and that second test would
+        // pass, this branch is taken instead. The far limit still decides
+        // whether the part is drawn at all, so a Pokemon appears and vanishes
+        // at the cartridge's distance; only which of its two models is drawn
+        // changes. A branch that is not the first of such a pair is left as it
+        // was. Off, nothing here runs.
+        if (!taken && state->ext.userConfig->snapNearDetail) {
+            const DisplayList *thisBranch = *dl;
+            const DisplayList *thisHalf = thisBranch - 1;
+            const DisplayList *nextHalf = thisBranch + 1;
+            const DisplayList *nextBranch = thisBranch + 2;
+            const bool pairFirst = (thisHalf->w1 == branchDl) &&
+                ((nextHalf->w0 >> 24) == (thisHalf->w0 >> 24)) &&
+                (nextBranch->w0 == thisBranch->w0);
+            if (pairFirst && (screenZ < (nextBranch->w1 / 65536.0f) + SnapBranchZMargin)) {
+                taken = true;
+                snapdiag::nearForFarCounter().fetch_add(1, std::memory_order_relaxed);
+            }
+        }
 
         // The refusal probe: a taken branch is routine, a refusal is the
         // interesting event.
