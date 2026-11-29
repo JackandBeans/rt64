@@ -66,8 +66,14 @@ LIBRARY_EXPORT bool RasterPS(const RenderParams rp, float4 vertexPosition, float
     const bool zSourcePrim = (otherMode.zSource() == G_ZS_PRIM);
     // Pokemon Snap port: a G_ZS_PRIM draw carries its depth in the per-call
     // parameters and is rasterised at the near plane (RasterVS); the depth
-    // this fragment clips, compares and writes with is the primitive's.
-    const float fragDepth = (zSourcePrim && (otherMode.cycleType() != G_CYC_COPY)) ? instanceRDPParams[instanceIndex].primDepth.x : vertexPosition.z;
+    // this fragment clips, compares and writes with is the primitive's. A
+    // named rectangle's is blended between the game's frames, as its color
+    // is (GameFrame::snapMatchRects): 1 on the frame the game drew.
+    float primZ = instanceRDPParams[instanceIndex].primDepth.x;
+    if (instanceRDPParams[instanceIndex].snapDepthBlend > 0.5f) {
+        primZ = lerp(instanceRDPParams[instanceIndex].snapPrevPrimDepth, primZ, FbParams.snapPrimWeight);
+    }
+    const float fragDepth = (zSourcePrim && (otherMode.cycleType() != G_CYC_COPY)) ? primZ : vertexPosition.z;
     int2 pixelPosSeed = floor(vertexPosition.xy);
     uint randomSeed = initRand(FrParams.frameCount, instanceIndex * pixelPosSeed.y * pixelPosSeed.x, 16); // TODO: Review seed.
 

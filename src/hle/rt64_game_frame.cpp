@@ -1537,7 +1537,17 @@ namespace RT64 {
             // The texture the rectangle sampled, which tells one strip of an
             // element from another whatever size either was clipped to.
             uint64_t tex = 0;
+            // Its primitive depth (G_ZS_PRIM draws, such as effect particles).
+            float primDepth = 0.0f;
         };
+        // The two blends between frames a named rectangle gets, each on unless
+        // its environment switch is "0" (SNAP_FX_DEPTH_BLEND, SNAP_FX_FADE_BLEND).
+        auto envOn = [](const char *name) {
+            const char *v = std::getenv(name);
+            return (v == nullptr) || !((v[0] == '0') && (v[1] == '\0'));
+        };
+        static const bool snapDepthBlendOn = envOn("SNAP_FX_DEPTH_BLEND");
+        static const bool snapFadeBlendOn = envOn("SNAP_FX_FADE_BLEND");
 
         thread_local std::unordered_map<uint64_t, PrevRect> prevRects;
         bool changed = false;
@@ -1612,11 +1622,11 @@ namespace RT64 {
                 for (uint32_t c = 0; c < proj.gameCallCount; c++) {
                     const DrawCall &call = proj.gameCalls[c].callDesc;
                     if (call.snapRectId != 0) {
-                        prevRects.insert({ keyOf(call), PrevRect{ call.rect, call.rectDsdx, call.rectDtdy, call.rdpParams.primColor } });
+                        prevRects.insert({ keyOf(call), PrevRect{ call.rect, call.rectDsdx, call.rectDtdy, call.rdpParams.primColor, 0, call.rdpParams.primDepth.x } });
                         prevCounts[call.snapRectId]++;
                         const uint64_t tex = ((call.tileCount > 0) && (call.tileIndex < prevWorkload.drawData.callTiles.size()))
                             ? prevWorkload.drawData.callTiles[call.tileIndex].tmemHashOrID : 0;
-                        prevById[call.snapRectId].push_back(PrevRect{ call.rect, call.rectDsdx, call.rectDtdy, call.rdpParams.primColor, tex });
+                        prevById[call.snapRectId].push_back(PrevRect{ call.rect, call.rectDsdx, call.rectDtdy, call.rdpParams.primColor, tex, call.rdpParams.primDepth.x });
                     }
                     else if (countRectStats) {
                         prevUnnamed.insert(cornersOf(call.rect));
@@ -2013,13 +2023,25 @@ namespace RT64 {
                     call.snapPrevDtdy = paired->dtdy;
                     call.snapRectMapped = true;
 
+                    // A particle drawn at one depth (G_ZS_PRIM) whose depth
+                    // moved: the shader blends the depth between the two frames
+                    // by the in-between image's weight, as it blends the color
+                    // below, so where nearer scenery cuts it follows the place
+                    // the image draws it at, not the newer frame's depth.
+                    if (snapDepthBlendOn && (paired->primDepth != call.rdpParams.primDepth.x) && (call.callIndex < curWorkload.drawData.rdpParams.size())) {
+                        interop::RDPParams &params = curWorkload.drawData.rdpParams[call.callIndex];
+                        params.snapPrevPrimDepth = paired->primDepth;
+                        params.snapDepthBlend = 1.0f;
+                        changed = true;
+                    }
+
                     // A sprite fading is the same rectangle drawn with a
                     // different primitive colour (the window library and the
                     // sprite library both set the sprite's red, green, blue
                     // and alpha there); the shader blends it between the two
                     // frames the same way it blends a triangle call's (see
                     // snapMatchPrimColors).
-                    if (!snapSameColor(call.rdpParams.primColor, paired->primColor) && (call.callIndex < curWorkload.drawData.rdpParams.size())) {
+                    if (snapFadeBlendOn && !snapSameColor(call.rdpParams.primColor, paired->primColor) && (call.callIndex < curWorkload.drawData.rdpParams.size())) {
                         interop::RDPParams &params = curWorkload.drawData.rdpParams[call.callIndex];
                         params.snapPrevPrimColor = paired->primColor;
                         params.snapPrimBlend = 1.0f;

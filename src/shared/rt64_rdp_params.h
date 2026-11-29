@@ -25,8 +25,13 @@ namespace interop {
         // (hle/rt64_game_frame.cpp, GameFrame::snapMatchPrimColors).
         float4 snapPrevPrimColor;
         float snapPrimBlend;
-        float snapPrimPad0;
-        float snapPrimPad1;
+        // Pokemon Snap port: when snapDepthBlend is set, the primitive depth
+        // (primDepth.x) this named rectangle had in the previous matched
+        // frame; the raster shader blends from it to primDepth.x by the
+        // sub-frame's weight (GameFrame::snapMatchRects), so a puff drawn at
+        // one depth meets nearer scenery where the in-between image puts it.
+        float snapPrevPrimDepth;
+        float snapDepthBlend;
         float snapPrimPad2;
     };
 #ifdef HLSL_CPU

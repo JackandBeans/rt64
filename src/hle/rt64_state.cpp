@@ -151,8 +151,8 @@ namespace RT64 {
         drawCall.rdpParams.blendColor = { 0.0f, 0.0f, 0.0f, 0.0f };
         drawCall.rdpParams.snapPrevPrimColor = { 0.0f, 0.0f, 0.0f, 0.0f };
         drawCall.rdpParams.snapPrimBlend = 0.0f;
-        drawCall.rdpParams.snapPrimPad0 = 0.0f;
-        drawCall.rdpParams.snapPrimPad1 = 0.0f;
+        drawCall.rdpParams.snapPrevPrimDepth = 0.0f;
+        drawCall.rdpParams.snapDepthBlend = 0.0f;
         drawCall.rdpParams.snapPrimPad2 = 0.0f;
         drawCall.cullBothMask = 0;
         drawCall.shadingSmoothMask = 0;
